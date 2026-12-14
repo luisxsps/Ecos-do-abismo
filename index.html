@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>O Abismo Invertido</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #140f16;
+      overflow: hidden;
+      font-family: "Courier New", Courier, monospace;
+      touch-action: none;
+    }
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #251b2a 0%, #110c14 100%);
+    }
+    canvas#gameCanvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      pointer-events: auto;
+    }
+    .hidden {
+      display: none !important;
+    }
+    #title-screen {
+      background: rgba(16, 11, 20, 0.35);
+      gap: 24px;
+    }
+    .game-title {
+      margin: 0;
+      color: #f3e6d0;
+      font-size: clamp(28px, 6vw, 56px);
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      text-align: center;
+      text-shadow: 0 3px 0 #4a1c24, 0 6px 18px rgba(0, 0, 0, 0.9);
+      padding: 0 16px;
+    }
+    .pixel-btn {
+      background: #2b1d2e;
+      color: #f7ead4;
+      border: 2px solid #b88b58;
+      box-shadow: inset 0 0 0 2px #4c262d, 0 4px 0 #120c14;
+      padding: 12px 28px;
+      font-family: inherit;
+      font-size: clamp(15px, 3.2vw, 21px);
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .pixel-btn:active {
+      transform: translateY(3px);
+      background: #482834;
+    }
+    #intro-screen {
+      justify-content: flex-end;
+      padding-bottom: 6%;
+      background: transparent;
+    }
+    .intro-caption {
+      max-width: 88%;
+      color: #f6ead4;
+      font-size: clamp(13px, 2.5vw, 19px);
+      line-height: 1.4;
+      text-align: center;
+      letter-spacing: 0.8px;
+      text-shadow:
+        -1px -1px 0 #0d0910,
+         1px -1px 0 #0d0910,
+        -1px  1px 0 #0d0910,
+         1px  1px 0 #0d0910,
+         0px  3px 8px rgba(0, 0, 0, 0.95);
+      margin-bottom: 14px;
+      padding: 0 12px;
+    }
+    .intro-skip {
+      background: rgba(20, 14, 24, 0.72);
+      color: #d8c29e;
+      border: 1px solid #8a6742;
+      padding: 6px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    #hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .hud-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(18, 13, 22, 0.72);
+      border: 1px solid #7c5c3c;
+      padding: 7px 10px;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: #ead7b7;
+      letter-spacing: 1px;
+    }
+    .bar-track {
+      width: 110px;
+      height: 10px;
+      background: #231826;
+      border: 1px solid #59412b;
+      overflow: hidden;
+    }
+    .bar-fill-hp {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #8c2332, #d43d4c);
+      transition: width 0.12s linear;
+    }
+    .bar-fill-st {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #2d6a5a, #54b897);
+      transition: width 0.12s linear;
+    }
+    .hud-right {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .hud-mini-btn {
+      background: rgba(24, 17, 29, 0.82);
+      color: #e6d3b3;
+      border: 1px solid #8c6844;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 1px;
+      cursor: pointer;
+    }
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      z-index: 16;
+      pointer-events: none;
+    }
+    .touch-cluster {
+      position: absolute;
+      bottom: 16px;
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+    .touch-left {
+      left: 16px;
+    }
+    .touch-right {
+      right: 16px;
+    }
+    .t-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 6px;
+      background: rgba(28, 20, 34, 0.72);
+      border: 2px solid rgba(196, 152, 98, 0.75);
+      color: #f4e6ce;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 rgba(10, 7, 13, 0.85);
+    }
+    .t-btn.active {
+      background: rgba(138, 48, 62, 0.85);
+      transform: translateY(2px);
+    }
+    #end-screen {
+      background: rgba(14, 9, 17, 0.82);
+      gap: 18px;
+    }
+    .end-title {
+      margin: 0;
+      color: #f3e4c8;
+      font-size: clamp(24px, 5vw, 42px);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="gameCanvas" width="480" height="270"></canvas>
+
+    <div id="title-screen" class="overlay">
+      <h1 class="game-title">O Abismo Invertido</h1>
+      <button id="btn-start" class="pixel-btn" type="button">Iniciar</button>
+    </div>
+
+    <div id="intro-screen" class="overlay hidden">
+      <div id="intro-caption" class="intro-caption"></div>
+      <button id="btn-skip-intro" class="intro-skip" type="button">Pular</button>
+    </div>
+
+    <div id="hud" class="hidden">
+      <div class="hud-bars">
+        <div class="bar-row">
+          <span>VIDA</span>
+          <div class="bar-track"><div id="hp-fill" class="bar-fill-hp"></div></div>
+        </div>
+        <div class="bar-row">
+          <span>FÔLEGO</span>
+          <div class="bar-track"><div id="st-fill" class="bar-fill-st"></div></div>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button id="btn-restart-hud" class="hud-mini-btn" type="button">Reiniciar</button>
+      </div>
+    </div>
+
+    <div id="touch-controls" class="hidden">
+      <div class="touch-cluster touch-left">
+        <button id="btn-left" class="t-btn" type="button">ESQ</button>
+        <button id="btn-right" class="t-btn" type="button">DIR</button>
+      </div>
+      <div class="touch-cluster touch-right">
+        <button id="btn-defend" class="t-btn" type="button">ESC</button>
+        <button id="btn-attack" class="t-btn" type="button">ATK</button>
+        <button id="btn-jump" class="t-btn" type="button">PUL</button>
+      </div>
+    </div>
+
+    <div id="end-screen" class="overlay hidden">
+      <h2 id="end-title" class="end-title">Aldric Caiu</h2>
+      <button id="btn-retry" class="pixel-btn" type="button">Tentar Novamente</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+
+      const W = 480;
+      const H = 270;
+      const GROUND_Y = 224;
+
+      const titleScreen = document.getElementById("title-screen");
+      const introScreen = document.getElementById("intro-screen");
+      const introCaption = document.getElementById("intro-caption");
+      const hud = document.getElementById("hud");
+      const touchControls = document.getElementById("touch-controls");
+      const endScreen = document.getElementById("end-screen");
+      const endTitle = document.getElementById("end-title");
+      const hpFill = document.getElementById("hp-fill");
+      const stFill = document.getElementById("st-fill");
+
+      let mode = "title"; // "title" | "intro" | "playing" | "gameover" | "victory"
+      let lastTime = 0;
+      let worldTime = 0;
+
+      // Intro state
+      const introScenes = [
+        { duration: 4.4, text: "Aldric avançava pela Garganta Cinzenta sob céus pesados..." },
+        { duration: 3.6, text: "Ele ergueu o olhar para a tempestade antes que a terra cedesse." },
+        { duration: 4.2, text: "O abismo rasgou o chão e o arrastou para o vazio invertido." },
+        { duration: 3.8, text: "Despertou entre ruínas suspensas, empunhando o aço." }
+      ];
+      let introIndex = 0;
+      let introTimer = 0;
+
+      // Input state
+      const input = {
+        left: false,
+        right: false,
+        jumpPressed: false,
+        attackPressed: false,
+        defendHeld: false
+      };
+
+      // Player state (human proportions, pixel art)
+      const player = {
+        x: 60,
+        y: GROUND_Y,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        onGround: true,
+        hp: 100,
+        maxHp: 100,
+        stamina: 100,
+        maxStamina: 100,
+        invuln: 0,
+        hitFlash: 0,
+        walkCycle: 0,
+        // Attack phases: "none" | "windup" | "slash" | "recover"
+        attackPhase: "none",
+        attackTimer: 0,
+        attackHitDone: false,
+        parryWindow: 0
+      };
+
+      // Platforms & level
+      const LEVEL_WIDTH = 1760;
+      let cameraX = 0;
+
+      const platforms = [
+        { x: 0, y: GROUND_Y, w: 620, h: 46 },
+        { x: 680, y: GROUND_Y, w: 540, h: 46 },
+        { x: 1280, y: GROUND_Y, w: 480, h: 46 },
+        { x: 250, y: 178, w: 96, h: 12 },
+        { x: 470, y: 152, w: 104, h: 12 },
+        { x: 820, y: 174, w: 108, h: 12 },
+        { x: 1060, y: 146, w: 100, h: 12 },
+        { x: 1410, y: 170, w: 112, h: 12 }
+      ];
+
+      let enemies = [];
+      let particles = [];
+      let slashes = [];
+
+      function px(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function spawnParticles(x, y, count, color, speedX = 55, speedY = 65) {
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x,
+            y,
+            vx: (Math.random() * 2 - 1) * speedX,
+            vy: -Math.random() * speedY - 12,
+            life: 0.35 + Math.random() * 0.35,
+            maxLife: 0.7,
+            color,
+            size: Math.random() < 0.5 ? 2 : 3
+          });
+        }
+      }
+
+      function createEnemies() {
+        return [
+          {
+            id: 1,
+            type: "crawler",
+            x: 370,
+            y: GROUND_Y,
+            vx: 0,
+            facing: -1,
+            hp: 42,
+            maxHp: 42,
+            state: "patrol", // "patrol" | "windup" | "lunge" | "recover"
+            timer: 0,
+            hitDone: false,
+            hitFlash: 0,
+            anim: 0,
+            homeX: 370
+          },
+          {
+            id: 2,
+            type: "sentinel",
+            x: 890,
+            y: GROUND_Y,
+            vx: 0,
+            facing: -1,
+            hp: 75,
+            maxHp: 75,
+            state: "patrol",
+            timer: 0,
+            hitDone: false,
+            hitFlash: 0,
+            anim: 0,
+            homeX: 890
+          },
+          {
+            id: 3,
+            type: "crawler",
+            x: 1140,
+            y: GROUND_Y,
+            vx: 0,
+            facing: -1,
+            hp: 42,
+            maxHp: 42,
+            state: "patrol",
+            timer: 0,
+            hitDone: false,
+            hitFlash: 0,
+            anim: 0,
+            homeX: 1140
+          },
+          {
+            id: 4,
+            type: "sentinel",
+            x: 1540,
+            y: GROUND_Y,
+            vx: 0,
+            facing: -1,
+            hp: 85,
+            maxHp: 85,
+            state: "patrol",
+            timer: 0,
+            hitDone: false,
+            hitFlash: 0,
+            anim: 0,
+            homeX: 1540
+          }
+        ];
+      }
+
+      function resetGame() {
+        player.x = 60;
+        player.y = GROUND_Y;
+        player.vx = 0;
+        player.vy = 0;
+        player.facing = 1;
+        player.onGround = true;
+        player.hp = player.maxHp;
+        player.stamina = player.maxStamina;
+        player.invuln = 0;
+        player.hitFlash = 0;
+        player.walkCycle = 0;
+        player.attackPhase = "none";
+        player.attackTimer = 0;
+        player.attackHitDone = false;
+        player.parryWindow = 0;
+        cameraX = 0;
+        particles = [];
+        slashes = [];
+        enemies = createEnemies();
+        updateHud();
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        titleScreen.classList.toggle("hidden", mode !== "title");
+        introScreen.classList.toggle("hidden", mode !== "intro");
+        const inGame = mode === "playing";
+        hud.classList.toggle("hidden", !inGame);
+        touchControls.classList.toggle("hidden", !inGame);
+        endScreen.classList.toggle("hidden", mode !== "gameover" && mode !== "victory");
+
+        if (mode === "gameover") {
+          endTitle.textContent = "Aldric Caiu";
+        } else if (mode === "victory") {
+          endTitle.textContent = "O Limiar Foi Cruzado";
+        }
+      }
+
+      function startIntro() {
+        introIndex = 0;
+        introTimer = 0;
+        introCaption.textContent = introScenes[0].text;
+        setMode("intro");
+      }
+
+      function startPlaying() {
+        resetGame();
+        setMode("playing");
+      }
+
+      function updateHud() {
+        hpFill.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+        stFill.style.width = `${Math.max(0, (player.stamina / player.maxStamina) * 100)}%`;
+      }
+
+      // Button bindings
+      document.getElementById("btn-start").addEventListener("click", startIntro);
+      document.getElementById("btn-skip-intro").addEventListener("click", startPlaying);
+      document.getElementById("btn-restart-hud").addEventListener("click", startPlaying);
+      document.getElementById("btn-retry").addEventListener("click", startPlaying);
+
+      function bindHoldButton(id, onDown, onUp) {
+        const el = document.getElementById(id);
+        const down = (e) => {
+          e.preventDefault();
+          el.classList.add("active");
+          onDown();
+        };
+        const up = (e) => {
+          e.preventDefault();
+          el.classList.remove("active");
+          if (onUp) onUp();
+        };
+        el.addEventListener("pointerdown", down);
+        el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
+        el.addEventListener("pointerleave", up);
+      }
+
+      bindHoldButton("btn-left", () => { input.left = true; }, () => { input.left = false; });
+      bindHoldButton("btn-right", () => { input.right = true; }, () => { input.right = false; });
+      bindHoldButton("btn-jump", () => { input.jumpPressed = true; });
+      bindHoldButton("btn-attack", () => { input.attackPressed = true; });
+      bindHoldButton(
+        "btn-defend",
+        () => {
+          if (!input.defendHeld && player.stamina >= 12) {
+            player.parryWindow = 0.22;
+          }
+          input.defendHeld = true;
+        },
+        () => { input.defendHeld = false; }
+      );
+
+      // Keyboard support for desktop testing
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") input.right = true;
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") input.jumpPressed = true;
+        if (e.code === "KeyJ" || e.code === "KeyZ") input.attackPressed = true;
+        if (e.code === "KeyK" || e.code === "KeyX" || e.code === "ShiftLeft") {
+          if (!input.defendHeld && player.stamina >= 12) {
+            player.parryWindow = 0.22;
+          }
+          input.defendHeld = true;
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") input.right = false;
+        if (e.code === "KeyK" || e.code === "KeyX" || e.code === "ShiftLeft") input.defendHeld = false;
+      });
+
+      // Gothic inverted cathedral background (brighter atmospheric pixel art)
+      function drawInvertedCathedral(camX, time, stormMode = false) {
+        // Sky / abyss gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        if (stormMode) {
+          grad.addColorStop(0, "#1c1829");
+          grad.addColorStop(0.55, "#2d243b");
+          grad.addColorStop(1, "#18121f");
+        } else {
+          grad.addColorStop(0, "#241b2e");
+          grad.addColorStop(0.5, "#3a2b42");
+          grad.addColorStop(1, "#211829");
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Crepuscular light rays from upper abyss
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const rx = ((i * 150 - camX * 0.15) % (W + 180)) - 60;
+          ctx.fillStyle = stormMode ? "rgba(170, 185, 220, 0.06)" : "rgba(235, 196, 138, 0.075)";
+          ctx.beginPath();
+          ctx.moveTo(rx, 0);
+          ctx.lineTo(rx + 46, 0);
+          ctx.lineTo(rx + 108, GROUND_Y);
+          ctx.lineTo(rx + 36, GROUND_Y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Inverted hanging gothic arches & pillars (parallax)
+        const spacing = 128;
+        const offset = -(camX * 0.35) % spacing;
+        for (let x = offset - spacing; x < W + spacing; x += spacing) {
+          // Inverted pillar descending from top
+          const pillarH = 74 + ((Math.floor((x + camX * 0.35) / spacing) * 19) % 28);
+          px(x + 24, 0, 18, pillarH, "#382a40");
+          px(x + 26, 0, 5, pillarH, "#523e5c");
+          px(x + 20, pillarH, 26, 7, "#483652");
+          // Pointed arch ribs
+          for (let y = 0; y < 56; y += 4) {
+            const spread = Math.floor(y * 0.75);
+            px(x + 32 - spread, y, 3, 3, "#4a3854");
+            px(x + 34 + spread, y, 3, 3, "#4a3854");
+          }
+          // Flickering candle on inverted ledge
+          const flicker = Math.sin(time * 11 + x) > 0 ? 1 : 0;
+          px(x + 31, pillarH - 6, 4, 6, "#d9c5a0");
+          px(x + 31, pillarH - 9 - flicker, 4, 3, "#ffbe55");
+          px(x + 32, pillarH - 11 - flicker, 2, 2, "#fff2bd");
+        }
+
+        // Bioluminescent moss & hanging vines in background
+        const vineSpacing = 64;
+        const vOffset = -(camX * 0.55) % vineSpacing;
+        for (let x = vOffset - vineSpacing; x < W + vineSpacing; x += vineSpacing) {
+          const vLen = 18 + ((Math.abs(Math.floor(x + camX * 0.55)) * 13) % 26);
+          const sway = Math.round(Math.sin(time * 2.2 + x * 0.05) * 2);
+          for (let vy = 0; vy < vLen; vy += 4) {
+            const c = vy > vLen - 8 ? "#58b896" : "#386b5e";
+            px(x + 12 + (vy > 12 ? sway : 0), vy, 2, 4, c);
+          }
+        }
+      }
+
+      // Draw platforms with carved gothic stone blocks & moss
+      function drawPlatforms(camX, time) {
+        for (const p of platforms) {
+          const sx = Math.round(p.x - camX);
+          const sy = Math.round(p.y);
+          if (sx + p.w < -20 || sx > W + 20) continue;
+
+          // Stone body
+          px(sx, sy, p.w, p.h, "#3c2f42");
+          // Top trim & highlight
+          px(sx, sy, p.w, 4, "#6a5673");
+          px(sx, sy + 4, p.w, 2, "#241a29");
+
+          // Stone brick joints
+          for (let bx = 0; bx < p.w; bx += 24) {
+            px(sx + bx, sy + 6, 1, p.h - 6, "#231928");
+            if (bx + 12 < p.w) {
+              px(sx + bx + 12, sy + 16, 1, Math.max(0, p.h - 16), "#231928");
+            }
+          }
+
+          // Moss patches along top edge
+          for (let mx = 6; mx < p.w - 10; mx += 38) {
+           
